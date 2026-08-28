@@ -18,6 +18,7 @@ use lance::dataset::scanner::{
     DatasetRecordBatchStream, ExecutionStatsCallback, ExecutionSummaryCounts,
 };
 use lance_core::Result;
+use lance_core::datatypes::BlobHandling;
 use lance_index::scalar::FullTextSearchQuery;
 use lance_io::stream::RecordBatchStream;
 use uuid::Uuid;
@@ -171,6 +172,11 @@ impl LanceScanner {
     fn materialize_stream(&mut self) -> Result<()> {
         self.scan_started.store(true, Ordering::Release);
         let mut scanner = self.dataset.scan();
+        // Materialize blob v2 columns as their binary payload instead of the
+        // descriptor struct, so query engines (e.g. Doris) read the bytes back
+        // as a single binary column. Must precede `project` so the projection
+        // resolves the blob column as one logical binary field.
+        scanner.blob_handling(BlobHandling::AllBinary);
         if let Some(cols) = &self.columns {
             scanner.project(cols)?;
         }
@@ -238,6 +244,11 @@ impl LanceScanner {
     fn build_scanner(&self) -> Result<lance::dataset::scanner::Scanner> {
         self.scan_started.store(true, Ordering::Release);
         let mut scanner = self.dataset.scan();
+        // Materialize blob v2 columns as their binary payload instead of the
+        // descriptor struct, so query engines (e.g. Doris) read the bytes back
+        // as a single binary column. Must precede `project` so the projection
+        // resolves the blob column as one logical binary field.
+        scanner.blob_handling(BlobHandling::AllBinary);
         if let Some(cols) = &self.columns {
             scanner.project(cols)?;
         }
